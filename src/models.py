@@ -5,7 +5,7 @@ import uuid
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db import Base
+from src.db import Base
 
 
 def utcnow() -> datetime:
