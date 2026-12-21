@@ -8,6 +8,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 revision: str = "0001_initial_schema"
 down_revision: Union[str, None] = None
@@ -18,7 +19,7 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     op.create_table(
         "actors",
-        sa.Column("id", sa.String(length=64), nullable=False),
+        sa.Column("id", postgresql.UUID(as_uuid=False), nullable=False),
         sa.Column("role", sa.String(length=32), nullable=False),
         sa.Column("name", sa.String(length=128), nullable=False),
         sa.Column("lat", sa.Float(), nullable=True),
@@ -32,10 +33,10 @@ def upgrade() -> None:
 
     op.create_table(
         "orders",
-        sa.Column("id", sa.String(length=64), nullable=False),
-        sa.Column("customer_id", sa.String(length=64), nullable=False),
-        sa.Column("restaurant_id", sa.String(length=64), nullable=False),
-        sa.Column("rider_id", sa.String(length=64), nullable=True),
+        sa.Column("id", postgresql.UUID(as_uuid=False), nullable=False),
+        sa.Column("customer_id", postgresql.UUID(as_uuid=False), nullable=False),
+        sa.Column("restaurant_id", postgresql.UUID(as_uuid=False), nullable=False),
+        sa.Column("rider_id", postgresql.UUID(as_uuid=False), nullable=True),
         sa.Column("status", sa.String(length=32), nullable=False),
         sa.Column("total", sa.Float(), nullable=False),
         sa.Column("idempotency_key", sa.String(length=128), nullable=False),
@@ -61,9 +62,9 @@ def upgrade() -> None:
 
     op.create_table(
         "offers",
-        sa.Column("id", sa.String(length=64), nullable=False),
-        sa.Column("order_id", sa.String(length=64), nullable=False),
-        sa.Column("rider_id", sa.String(length=64), nullable=False),
+        sa.Column("id", postgresql.UUID(as_uuid=False), nullable=False),
+        sa.Column("order_id", postgresql.UUID(as_uuid=False), nullable=False),
+        sa.Column("rider_id", postgresql.UUID(as_uuid=False), nullable=False),
         sa.Column("status", sa.String(length=32), nullable=False),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
@@ -78,9 +79,9 @@ def upgrade() -> None:
 
     op.create_table(
         "payment_events",
-        sa.Column("id", sa.String(length=64), nullable=False),
+        sa.Column("id", postgresql.UUID(as_uuid=False), nullable=False),
         sa.Column("event_id", sa.String(length=128), nullable=False),
-        sa.Column("order_id", sa.String(length=64), nullable=False),
+        sa.Column("order_id", postgresql.UUID(as_uuid=False), nullable=False),
         sa.Column("event_type", sa.String(length=64), nullable=False),
         sa.Column("amount", sa.Float(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
