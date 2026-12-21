@@ -49,7 +49,7 @@ class Actor(Base):
     name: Mapped[str] = mapped_column(String(128), nullable=False)
     lat: Mapped[float | None] = mapped_column(Float, nullable=True)
     lng: Mapped[float | None] = mapped_column(Float, nullable=True)
-    capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
+    capacity: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     active_orders_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
