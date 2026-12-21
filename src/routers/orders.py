@@ -82,6 +82,12 @@ async def create_order(
         dropoff_lng=body.dropoff_lng,
     )
     db.add(order)
+
+    for actor_id in (user.id, body.restaurant_id):
+        actor = await db.get(Actor, actor_id)
+        if actor is not None:
+            actor.active_orders_count += 1
+
     await db.commit()
     await db.refresh(order)
     return serialize_order(order)
@@ -121,10 +127,12 @@ async def update_order_status(
     elif new_status == OrderStatus.DELIVERED:
         order.delivered_at = now
 
-    if new_status in (OrderStatus.DELIVERED, OrderStatus.CANCELLED) and order.rider_id:
-        rider = await db.get(Actor, order.rider_id)
-        if rider is not None and rider.active_orders_count > 0:
-            rider.active_orders_count -= 1
+    if new_status in (OrderStatus.DELIVERED, OrderStatus.CANCELLED):
+        for actor_id in (order.customer_id, order.restaurant_id, order.rider_id):
+            if actor_id:
+                actor = await db.get(Actor, actor_id)
+                if actor is not None and actor.active_orders_count > 0:
+                    actor.active_orders_count -= 1
 
     await db.commit()
     await db.refresh(order)
