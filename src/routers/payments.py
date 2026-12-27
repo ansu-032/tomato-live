@@ -65,16 +65,12 @@ def verify_webhook_signature(raw_body: bytes, signature_header: str | None) -> N
 @router.post("/webhook")
 async def payment_webhook(
     request: Request,
+    payload: PaymentWebhookPayload,
     x_signature: str | None = Header(default=None, alias="X-Signature"),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
     raw_body = await request.body()
     verify_webhook_signature(raw_body, x_signature)
-
-    try:
-        payload = PaymentWebhookPayload.model_validate(json.loads(raw_body))
-    except Exception as exc:
-        raise AppError(400, "INVALID_PAYLOAD", "Invalid webhook JSON payload") from exc
 
     existing = await db.scalar(
         select(PaymentEvent).where(PaymentEvent.event_id == payload.id)

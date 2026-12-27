@@ -32,13 +32,15 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Tomato Live", version="0.1.0", docs_url="/docs", lifespan=lifespan)
 register_middleware(app)
 register_error_handlers(app)
+
+
+@app.get("/health", tags=["health"])
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
 app.include_router(eval_router.router)
 app.include_router(orders_router.router)
 app.include_router(payments_router.router)
 app.include_router(riders_router.router)
 app.include_router(support_router.router)
-
-
-@app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
