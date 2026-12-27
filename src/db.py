@@ -9,8 +9,8 @@ engine = create_async_engine(
     settings.database_url,
     echo=False,
     pool_pre_ping=True,
-    pool_size=3,
-    max_overflow=0,
+    pool_size=10,
+    max_overflow=10,
 )
 async_session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 

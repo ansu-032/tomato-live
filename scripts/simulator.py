@@ -8,8 +8,9 @@ import uuid
 
 import httpx
 
-BASE_URL = "http://127.0.0.1:8000"
+BASE_URL = "https://tomato-live-1gxk.onrender.com"
 WEBHOOK_SECRET = "whsec_aiopen_r2_test"
+SEM = asyncio.Semaphore(2)
 
 
 def sign_webhook(body_bytes: bytes) -> str:
@@ -37,11 +38,12 @@ async def rider_loop(
         lat += random.uniform(-0.001, 0.001)
         lng += random.uniform(-0.001, 0.001)
         try:
-            await client.post(
-                f"/api/riders/{rider['id']}/location",
-                json={"lat": lat, "lng": lng},
-                headers=headers,
-            )
+            async with SEM:
+                await client.post(
+                    f"/api/riders/{rider['id']}/location",
+                    json={"lat": lat, "lng": lng},
+                    headers=headers,
+                )
 
             offers_resp = await client.get(
                 f"/api/riders/{rider['id']}/offers",
@@ -76,7 +78,7 @@ async def rider_loop(
 
 
 async def main() -> None:
-    async with httpx.AsyncClient(base_url=BASE_URL, timeout=30.0) as client:
+    async with httpx.AsyncClient(base_url=BASE_URL, timeout=90.0) as client:
         resp = await client.post(
             "/api/eval/actors",
             json={
@@ -147,18 +149,19 @@ async def main() -> None:
                     headers={"Authorization": f"Bearer {rest['token']}"},
                 )
 
-        await asyncio.gather(*(create_and_ready_order(i) for i in range(200)))
-        print("Created and marked 200 orders READY for dispatch!")
+        try:
+            await asyncio.gather(*(create_and_ready_order(i) for i in range(200)))
+            print("Created and marked 200 orders READY for dispatch!")
 
-        # Wait up to 90s for riders to deliver orders
-        for _ in range(18):
-            await asyncio.sleep(5.0)
-            print(f"Delivered {delivered_counter[0]}/200 orders...")
-            if delivered_counter[0] >= 200:
-                break
-
-        stop_event.set()
-        await asyncio.gather(*rider_tasks, return_exceptions=True)
+            # Wait up to 90s for riders to deliver orders
+            for _ in range(18):
+                await asyncio.sleep(5.0)
+                print(f"Delivered {delivered_counter[0]}/200 orders...")
+                if delivered_counter[0] >= 200:
+                    break
+        finally:
+            stop_event.set()
+            await asyncio.gather(*rider_tasks, return_exceptions=True)
         print(f"Simulation complete. Total delivered: {delivered_counter[0]}/200")
 
 
