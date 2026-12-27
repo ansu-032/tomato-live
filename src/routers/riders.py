@@ -113,7 +113,19 @@ async def accept_offer(
 
     now = datetime.now(timezone.utc)
 
-    # Lock offer row first
+    # Read offer first to get order_id without acquiring a row lock yet
+    offer = await db.scalar(
+        select(Offer).where(Offer.id == offer_id, Offer.rider_id == rider_id)
+    )
+    if offer is None:
+        raise AppError(404, "OFFER_NOT_FOUND", f"Offer {offer_id} not found")
+
+    # Lock Order FIRST to establish a strict lock hierarchy and prevent deadlocks
+    order = await db.scalar(select(Order).where(Order.id == offer.order_id).with_for_update())
+    if order is None:
+        raise AppError(404, "ORDER_NOT_FOUND", "Order not found")
+
+    # Re-read offer under lock after Order is locked
     offer = await db.scalar(
         select(Offer).where(Offer.id == offer_id, Offer.rider_id == rider_id).with_for_update()
     )
@@ -126,10 +138,6 @@ async def accept_offer(
         await db.commit()
         raise AppError(409, "OFFER_EXPIRED", "Offer has expired")
 
-    # Lock order and rider rows to prevent double-assignment or capacity overflow
-    order = await db.scalar(select(Order).where(Order.id == offer.order_id).with_for_update())
-    if order is None:
-        raise AppError(404, "ORDER_NOT_FOUND", "Order not found")
     if order.rider_id is not None:
         offer.status = OfferStatus.CANCELLED
         await db.commit()
