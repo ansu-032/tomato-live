@@ -109,7 +109,7 @@ async def get_order(
 async def update_order_status(
     order_id: str,
     body: UpdateOrderStatusRequest,
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     order = await db.get(Order, order_id)
@@ -117,6 +117,22 @@ async def update_order_status(
         raise AppError(404, "ORDER_NOT_FOUND", f"Order {order_id} not found")
 
     new_status = validate_transition(order.status, body.status)
+
+    if user.role != Role.ADMIN:
+        if new_status == OrderStatus.ACCEPTED:
+            raise AppError(403, "PAYMENT_REQUIRED", "Order can only be accepted after payment succeeds")
+        elif new_status == OrderStatus.READY:
+            if user.role != Role.RESTAURANT or user.id != order.restaurant_id:
+                raise AppError(403, "FORBIDDEN", "Only the order's restaurant can mark it READY")
+        elif new_status in (OrderStatus.PICKED_UP, OrderStatus.DELIVERED):
+            if user.role != Role.RIDER or user.id != order.rider_id:
+                raise AppError(403, "FORBIDDEN", f"Only the assigned rider can mark order {new_status}")
+        elif new_status == OrderStatus.CANCELLED:
+            is_cust = user.role == Role.CUSTOMER and user.id == order.customer_id and order.status in (OrderStatus.PLACED, OrderStatus.ACCEPTED)
+            is_rest = user.role == Role.RESTAURANT and user.id == order.restaurant_id
+            if not (is_cust or is_rest):
+                raise AppError(403, "FORBIDDEN", "You are not permitted to cancel this order")
+
     now = datetime.now(timezone.utc)
     order.status = new_status
 

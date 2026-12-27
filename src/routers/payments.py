@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import time
 
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel
@@ -41,6 +42,14 @@ def verify_webhook_signature(raw_body: bytes, signature_header: str | None) -> N
     v1_sig = parts.get("v1")
     if not timestamp or not v1_sig:
         raise AppError(401, "INVALID_SIGNATURE", "Malformed X-Signature header")
+
+    try:
+        ts_int = int(timestamp)
+    except ValueError as exc:
+        raise AppError(401, "INVALID_SIGNATURE", "Invalid webhook timestamp") from exc
+
+    if abs(time.time() - ts_int) > 300:
+        raise AppError(401, "INVALID_SIGNATURE", "Webhook timestamp outside tolerance window")
 
     signed_payload = f"{timestamp}.".encode("utf-8") + raw_body
     expected_sig = hmac.new(
