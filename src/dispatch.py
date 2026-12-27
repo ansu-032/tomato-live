@@ -11,6 +11,7 @@ from src.redis_client import (
     enqueue_dispatch,
     find_nearby_riders,
     get_redis,
+    haversine_km,
     is_rider_online,
 )
 
@@ -18,6 +19,8 @@ logger = logging.getLogger("tomato_live.dispatch")
 
 OFFER_TTL_SECONDS = 30
 DISPATCH_RADIUS_KM = 10.0
+BATCH_PICKUP_MAX_KM = 1.5
+BATCH_DROPOFF_MAX_KM = 3.0
 
 
 async def dispatch_order_once(order_id: str) -> bool:
@@ -66,8 +69,29 @@ async def dispatch_order_once(order_id: str) -> bool:
             rider = await db.get(Actor, rider_id)
             if rider is None or rider.role != Role.RIDER:
                 continue
-            if rider.active_orders_count >= rider.capacity:
+            if rider.capacity is None or rider.active_orders_count >= rider.capacity:
                 continue
+
+            # Bonus: 2-order route batching — if rider already has 1 active order,
+            # only offer a 2nd order if pickup & dropoff are on a compatible route.
+            if rider.active_orders_count == 1:
+                active_order = await db.scalar(
+                    select(Order).where(
+                        Order.rider_id == rider_id,
+                        Order.status.in_([OrderStatus.READY, OrderStatus.PICKED_UP]),
+                    )
+                )
+                if active_order is not None:
+                    pickup_dist = haversine_km(
+                        active_order.pickup_lat, active_order.pickup_lng,
+                        order.pickup_lat, order.pickup_lng,
+                    )
+                    dropoff_dist = haversine_km(
+                        active_order.dropoff_lat, active_order.dropoff_lng,
+                        order.dropoff_lat, order.dropoff_lng,
+                    )
+                    if pickup_dist > BATCH_PICKUP_MAX_KM or dropoff_dist > BATCH_DROPOFF_MAX_KM:
+                        continue
 
             offer = Offer(
                 order_id=order_id,
